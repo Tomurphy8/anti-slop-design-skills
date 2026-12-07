@@ -1,0 +1,15 @@
+{
+  "name": "anti-slop",
+  "description": "Free skills that find and fix the patterns that make a website look machine-made.",
+  "owner": {
+    "name": "Tom Murphy",
+    "url": "https://github.com/Tomurphy8"
+  },
+  "plugins": [
+    {
+      "name": "anti-slop-design-skills",
+      "source": "./",
+      "description": "Eight skills that find and fix the patterns that make a website look machine-made."
+    }
+  ]
+}

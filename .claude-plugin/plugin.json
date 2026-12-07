@@ -1,0 +1,7 @@
+{
+  "name": "anti-slop-design-skills",
+  "version": "1.0.0",
+  "description": "Find and fix the patterns that make a website look machine-made.",
+  "author": { "name": "Tom Murphy", "url": "https://github.com/Tomurphy8" },
+  "license": "MIT"
+}
