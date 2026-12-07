@@ -102,7 +102,7 @@ class Page(HTMLParser):
 
     def _flush(self):
         if self._buf:
-            t = plain(re.sub(r"\s+", " ", "".join(self._buf["text"])))
+            t = plain("".join(self._buf["text"]))
             if t:
                 self._buf["text"] = t
                 self.blocks.append(self._buf)
@@ -137,7 +137,8 @@ def css_value(b, rules):
 
 def plain(t):
     """Page text with every invisible character removed: it is printed in a terminal and read by agents."""
-    return "".join(c for c in unicodedata.normalize("NFC", t) if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn")
+    t = re.sub(r"\s+", " ", unicodedata.normalize("NFC", t))        # one line, whatever line break the page used
+    return "".join(c for c in t if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp")
                    and not 0xFE00 <= ord(c) <= 0xFE0F and not 0xE0100 <= ord(c) <= 0xE01EF).strip()
 
 
