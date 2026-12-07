@@ -1,6 +1,7 @@
 """python3 test_slop_check.py"""
 import unittest
 
+import slop_check as S
 from slop_check import scan
 
 BAD = """<html><head><title>Acme</title><style>.eyebrow{text-transform:uppercase}.stats .label{text-transform:uppercase}
@@ -43,6 +44,30 @@ class T(unittest.TestCase):
     def test_broken_html_does_not_crash(self):
         scan("<div><p>one<h1>two</div></section><b>three")
         scan("")
+
+    def test_control_characters_are_removed(self):
+        r = S.scan("<h1>Fast.\x1b[31m Safe.\u202e Cheap.</h1>")
+        self.assertNotIn("\x1b", r["h1"] + r["findings"][0]["quotes"][0])
+        self.assertNotIn("\u202e", r["h1"])
+
+    def test_stylesheet_redirect_to_another_host_is_refused(self):
+        import http.server
+        import threading
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", "http://localhost:1/inside.css")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.handle_request, daemon=True).start()
+        host = f"127.0.0.1:{srv.server_port}"
+        with self.assertRaises(ValueError):
+            S.get(f"http://{host}/a.css", host=host)
+        srv.server_close()
 
 
 if __name__ == "__main__":

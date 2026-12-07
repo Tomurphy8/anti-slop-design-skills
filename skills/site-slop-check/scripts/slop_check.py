@@ -101,7 +101,7 @@ class Page(HTMLParser):
 
     def _flush(self):
         if self._buf:
-            t = re.sub(r"\s+", " ", "".join(self._buf["text"])).strip()
+            t = plain(re.sub(r"\s+", " ", "".join(self._buf["text"])))
             if t:
                 self._buf["text"] = t
                 self.blocks.append(self._buf)
@@ -134,12 +134,17 @@ def css_value(b, rules):
     return max(hits)[2] if hits else ""
 
 
+def plain(t):
+    """Page text without control, bidirectional or zero-width characters: it is printed in a terminal and read by agents."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]", "", t).strip()
+
+
 def norm(t):
     return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
 
 
 def finding(key, title, quotes, why, fix, weight, count=None):
-    quotes = list(dict.fromkeys(q.strip() for q in quotes))
+    title, quotes = plain(title), list(dict.fromkeys(plain(q) for q in quotes))
     return {"key": key, "title": title, "count": count or len(quotes), "quotes": [q[:180] for q in quotes[:6]], "why": why, "fix": fix,
             "weight": weight}
 
@@ -238,15 +243,28 @@ def scan(source, css=""):
                            "Name the result: \"Book a 20-minute demo\", \"See the API docs\".", 3, len(cta)))
 
     out.sort(key=lambda f: (-f["weight"], -f["count"]))
-    return {"title": html.unescape(page.title), "h1": body[h1]["text"] if h1 is not None else "",
+    return {"title": plain(html.unescape(page.title)), "h1": plain(body[h1]["text"]) if h1 is not None else "",
             "words": sum(len(b["text"].split()) for b in body), "findings": out}
 
 
-def get(url, limit=3_000_000):
+class Redirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect to http or https only. With a host set, follow it on that host only (stylesheets)."""
+
+    def __init__(self, host=None):
+        self.host = host
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlparse(newurl)
+        if u.scheme not in ("http", "https") or (self.host and u.netloc != self.host):
+            raise ValueError(f"redirect to another place refused: {plain(newurl)[:120]}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def get(url, limit=3_000_000, host=None):
     if urllib.parse.urlparse(url).scheme not in ("http", "https"):
         raise ValueError("only http and https addresses")
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; site-slop-check)"})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.build_opener(Redirects(host)).open(req, timeout=20) as r:
         return r.read(limit).decode(r.headers.get_content_charset() or "utf-8", "replace"), r.geturl()
 
 
@@ -260,14 +278,14 @@ def scan_url(url, fetch=get):
         u = urllib.parse.urljoin(final, href)
         if urllib.parse.urlparse(u).netloc == host:
             try:
-                css.append(fetch(u)[0])
+                css.append((get(u, host=host) if fetch is get else fetch(u))[0])
             except Exception:
                 pass                                       # a missing stylesheet only hides some capital labels
     return {"url": final, **scan(source, "\n".join(css))}
 
 
 def show(r, top=None):
-    print(f"{r.get('url') or 'file'}\nHeadline: {r['h1'] or 'none found'}\n{r['words']} words, {len(r['findings'])} kinds of finding\n")
+    print(f"{plain(r.get('url') or 'file')}\nHeadline: {r['h1'] or 'none found'}\n{r['words']} words, {len(r['findings'])} kinds of finding\n")
     if r["words"] < 80:
         print("NOTE: few words in the HTML. The page may draw its text with JavaScript. Save the rendered HTML and scan that file.\n")
     for i, f in enumerate(r["findings"][:top], 1):
