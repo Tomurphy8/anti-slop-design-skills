@@ -49,6 +49,7 @@ class T(unittest.TestCase):
         r = S.scan("<h1>Fast.\x1b[31m Safe.\u202e Cheap.</h1>")
         self.assertNotIn("\x1b", r["h1"] + r["findings"][0]["quotes"][0])
         self.assertNotIn("\u202e", r["h1"])
+        self.assertEqual(S.plain("Pay\U000e0041\U000e0042 now\u00ad\ufe0f"), "Pay now")       # tag characters hide text from people
 
     def test_stylesheet_redirect_to_another_host_is_refused(self):
         import http.server

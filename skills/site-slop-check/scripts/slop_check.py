@@ -17,6 +17,7 @@ import html
 import json
 import re
 import sys
+import unicodedata
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
@@ -135,8 +136,9 @@ def css_value(b, rules):
 
 
 def plain(t):
-    """Page text without control, bidirectional or zero-width characters: it is printed in a terminal and read by agents."""
-    return re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]", "", t).strip()
+    """Page text with every invisible character removed: it is printed in a terminal and read by agents."""
+    return "".join(c for c in unicodedata.normalize("NFC", t) if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn")
+                   and not 0xFE00 <= ord(c) <= 0xFE0F and not 0xE0100 <= ord(c) <= 0xE01EF).strip()
 
 
 def norm(t):
